@@ -1,0 +1,12 @@
+{
+  "name": "harness-lite",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Локальная доска задач с оркестрацией агентов Claude Code",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/smoke.mjs"
+  }
+}
