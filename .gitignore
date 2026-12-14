@@ -1,0 +1,4 @@
+council_verdicts/
+__pycache__/
+*.egg-info/
+.venv/
