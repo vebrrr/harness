@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness</title>
+<style>
+:root {
+  --bg: #e9edf1; --surface: #ffffff; --ink: #17212b; --muted: #586574; --line: #cbd3dc;
+  --accent: #2b5c9e; --accent-ink: #ffffff; --run: #a8650b; --ok: #26704f; --bad: #a93b33;
+  --tint: #f3f6f9; --shadow: 0 1px 2px rgb(23 33 43 / .08);
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10151b; --surface: #18202a; --ink: #e4e9ee; --muted: #8e9baa; --line: #2a3542;
+    --accent: #82a9dd; --accent-ink: #0c1218; --run: #e0a24a; --ok: #5dbb8d; --bad: #e07a72;
+    --tint: #1d2631; --shadow: none; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); display: flex; flex-direction: column; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header.top { display: flex; align-items: center; gap: 14px; padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header.top h1 { font-size: 17px; font-weight: 650; margin: 0 6px 0 0; letter-spacing: .01em; }
+select, input[type=text], textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; width: 100%; }
+header.top select { width: auto; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { background: var(--tint); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--bad); }
+.spacer { flex: 1; }
+.usage { display: flex; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; }
+.usage span { background: var(--tint); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
+
+.banner { padding: 8px 18px; background: color-mix(in srgb, var(--run) 16%, var(--surface)); border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
+.banner.bad { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); }
+
+#cols { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(236px, 1fr); gap: 12px; padding: 14px 18px; overflow: auto; align-items: start; }
+.col { background: color-mix(in srgb, var(--surface) 55%, var(--bg)); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 120px; display: flex; flex-direction: column; gap: 8px; }
+.col > header { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px 4px; }
+.col h2 { font-size: 13.5px; font-weight: 650; margin: 0; }
+.col .n { color: var(--muted); font-size: 12.5px; }
+.col[data-col=needs_human] h2 { color: var(--bad); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 6px; padding: 9px 10px; cursor: pointer; box-shadow: var(--shadow); }
+.card:hover { border-color: var(--muted); }
+.card h3 { font-size: 14px; font-weight: 600; margin: 0 0 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 12px; color: var(--muted); }
+.card .proj { font-weight: 600; margin-right: 2px; }
+.card p { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.card p.fail, .card p.error { color: var(--bad); }
+.card p.live { font-family: var(--mono); font-size: 11.5px; color: var(--ink); -webkit-line-clamp: 1; }
+.s-in_progress, .s-testing { border-left-color: var(--run); }
+.s-review { border-left-color: var(--accent); }
+.s-needs_human { border-left-color: var(--bad); }
+.s-done { border-left-color: var(--ok); opacity: .82; }
+.card.running { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 50% { border-left-color: color-mix(in srgb, var(--run) 30%, var(--surface)); } }
+@media (prefers-reduced-motion: reduce) { .card.running { animation: none; } }
+
+.chip { background: var(--tint); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; font-size: 11.5px; color: var(--ink); white-space: nowrap; }
+.m-haiku { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.m-sonnet { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.m-opus { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.empty { margin: auto; text-align: center; color: var(--muted); max-width: 420px; padding: 40px 12px; }
+.empty h2 { color: var(--ink); font-size: 18px; margin: 0 0 6px; }
+
+/* режим «по проектам» */
+#cols.mode-project { display: flex; flex-direction: column; align-items: stretch; overflow-y: auto; overflow-x: hidden; }
+.proj-group { display: flex; flex-direction: column; gap: 6px; padding: 0 0 4px; border-top: 2px solid var(--line); }
+.proj-group:first-child { border-top: none; }
+.proj-group-head { font-size: 14px; font-weight: 650; padding: 10px 4px 2px; color: var(--ink); }
+.proj-group-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+
+/* карточка задачи */
+#drawer { position: fixed; inset: 0 0 0 auto; width: min(640px, 100vw); background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgb(0 0 0 / .18); display: flex; flex-direction: column; z-index: 5; }
+#drawer .head { padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
+#drawer .head h2 { font-size: 18px; margin: 0 0 6px; }
+#drawer .head .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 12.5px; }
+#drawer .body { flex: 1; overflow: auto; padding: 14px 18px 24px; display: flex; flex-direction: column; gap: 14px; }
+#drawer h4 { margin: 0 0 4px; font-size: 13px; }
+#drawer .desc { white-space: pre-wrap; margin: 0; }
+#drawer ul { margin: 0; padding-left: 18px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.close { margin-left: auto; }
+.row { display: flex; align-items: center; gap: 8px; }
+.pill { border-radius: 999px; padding: 1px 9px; font-size: 12px; border: 1px solid var(--line); background: var(--tint); }
+.pill.s-in_progress, .pill.s-testing { border-color: var(--run); color: var(--run); }
+.pill.s-review { border-color: var(--accent); color: var(--accent); }
+.pill.s-needs_human { border-color: var(--bad); color: var(--bad); }
+.pill.s-done { border-color: var(--ok); color: var(--ok); }
+
+.feed { display: flex; flex-direction: column; gap: 8px; }
+.feed details, .feed .note { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.feed summary { list-style: none; cursor: pointer; padding: 7px 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.feed summary::-webkit-details-marker { display: none; }
+.feed summary .who { font-weight: 650; }
+.feed summary .when { color: var(--muted); font-size: 12.5px; margin-left: auto; }
+.feed .inner { padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); }
+.feed .note { padding: 7px 10px; }
+.feed .note.pm { border-left: 4px solid var(--accent); }
+.feed .note.sys { border-left: 4px solid var(--line); color: var(--muted); }
+.feed .note b { margin-right: 6px; }
+.feed .note time { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.st { font-size: 12px; border-radius: 4px; padding: 0 6px; border: 1px solid var(--line); }
+.st-ok { color: var(--ok); border-color: var(--ok); }
+.st-fail, .st-error { color: var(--bad); border-color: var(--bad); }
+.st-running { color: var(--run); border-color: var(--run); }
+.checks li { list-style: none; margin-left: -18px; }
+.checks .ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+.checks .no::before { content: "✗ "; color: var(--bad); font-weight: 700; }
+pre { margin: 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; word-break: break-word; }
+pre.log { max-height: 280px; overflow: auto; background: var(--tint); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+pre.log .l-tool { color: var(--accent); }
+pre.log .l-error { color: var(--bad); }
+pre.log .l-info { color: var(--muted); }
+pre.result { background: var(--tint); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font: 13px/1.5 var(--sans); }
+textarea { min-height: 70px; resize: vertical; }
+
+dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 0; width: min(560px, 94vw); }
+dialog::backdrop { background: rgb(8 12 16 / .55); }
+dialog form { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+dialog h3 { margin: 0; font-size: 17px; }
+dialog label { display: flex; flex-direction: column; gap: 3px; font-weight: 600; font-size: 13px; }
+dialog label small { font-weight: 400; color: var(--muted); }
+dialog .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+dialog .check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+dialog .check input { width: auto; }
+.plist { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow: auto; }
+.plist .item { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+.plist .item span.k { color: var(--muted); font-size: 12.5px; }
+#toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 8px 14px; border-radius: 8px; z-index: 20; max-width: 90vw; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Harness</h1>
+  <select id="filter" aria-label="Фильтр по проекту"></select>
+  <button class="btn" id="modeBtn" title="Переключить режим отображения доски">По проектам</button>
+  <div class="usage" id="usage" title="Сегодня. Суммы — это «как если бы по API», на подписке они ничего не стоят"></div>
+  <div class="spacer"></div>
+  <button class="btn" id="projectsBtn">Проекты</button>
+  <button class="btn primary" id="newTaskBtn">Новая задача</button>
+</header>
+<div id="banners"></div>
+<main id="cols"></main>
+<aside id="drawer" hidden></aside>
+
+<dialog id="taskDlg">
+  <form id="taskForm">
+    <h3>Новая задача</h3>
+    <label>Проект <select name="projectId" id="taskProject" required></select></label>
+    <label>Что нужно сделать <input type="text" name="title" required autocomplete="off"></label>
+    <label>Описание <small>контекст, ссылки, что важно учесть</small><textarea name="description"></textarea></label>
+    <label>Критерии приёмки <small>по одному в строке; если пусто, их предложит триаж</small><textarea name="acceptance"></textarea></label>
+    <div class="two">
+      <label>Размер <select name="size"><option value="">Определит триаж</option><option value="small">Малая</option><option value="medium">Средняя</option><option value="large">Большая</option></select></label>
+      <label>Модель <select name="model"><option value="">Выберет система</option><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
+    </div>
+    <label class="check"><input type="checkbox" name="start" checked> Сразу поставить в очередь на выполнение</label>
+    <div class="actions"><button class="btn primary" type="submit">Создать задачу</button><button class="btn" type="button" data-close>Отмена</button></div>
+  </form>
+</dialog>
+
+<dialog id="projDlg">
+  <form id="projForm">
+    <h3>Проекты</h3>
+    <div class="plist" id="plist"></div>
+    <h3 id="projFormTitle" style="font-size:15px;margin-top:6px">Новый проект</h3>
+    <input type="hidden" name="id">
+    <div class="two">
+      <label>Название <input type="text" name="name" required autocomplete="off"></label>
+      <label>Тип <select name="kind" id="projKind"><option value="code">Код (git-репозиторий)</option><option value="desk">Повседневные задачи (без git)</option></select></label>
+    </div>
+    <label>Папка <small id="pathHint">полный путь к репозиторию</small><input type="text" name="path" autocomplete="off"></label>
+    <div id="codeOnly" style="display:flex;flex-direction:column;gap:10px">
+      <label>Базовая ветка <small>если пусто, берётся текущая</small><input type="text" name="baseBranch" autocomplete="off"></label>
+      <label>Обязательные проверки <small>команды по одной в строке, например flutter analyze, npm test; выполняются без токенов</small><textarea name="checks"></textarea></label>
+      <label>Разрешённые команды агентам <small>по одной в строке, например npm, flutter, dart; всё остальное агенту запрещено</small><textarea name="allowedCommands"></textarea></label>
+      <label class="check"><input type="checkbox" name="tester" checked> Независимый тестер проверяет результат</label>
+      <label>Права агентов <select name="permissionMode"><option value="acceptEdits">Безопасно: правки в папке задачи, команды только из списка</option><option value="bypassPermissions">Без вопросов (рискованно)</option></select></label>
+    </div>
+    <label>Заметки для агентов <small>стек, правила, что нельзя трогать; не клади сюда пароли</small><textarea name="notes"></textarea></label>
+    <div class="actions"><button class="btn primary" type="submit">Сохранить проект</button><button class="btn" type="button" id="projReset">Новый</button><button class="btn" type="button" data-close>Закрыть</button></div>
+  </form>
+</dialog>
+<div id="toast" hidden></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLS = [
+  ['backlog', 'Бэклог'], ['ready', 'В очереди'], ['in_progress', 'В работе'], ['testing', 'Проверка'],
+  ['review', 'На ревью'], ['needs_human', 'Нужно внимание'], ['done', 'Готово'],
+];
+const STATUS = Object.fromEntries(COLS);
+const ROLE = { triage: 'Триаж', executor: 'Исполнитель', checks: 'Проверки', tester: 'Тестер', desk: 'Агент', pm: 'Ты', system: 'Система' };
+const RUN_ST = { running: 'идёт', ok: 'готово', fail: 'не прошло', error: 'ошибка', stopped: 'остановлено' };
+const SIZE = { small: 'малая', medium: 'средняя', large: 'большая' };
+
+let board = null, open = null, openId = null, filter = '', boardMode = 'status';
+const live = {}, logCache = {}, openRuns = new Set();
+
+async function api(path, method = 'GET', body) {
+  const r = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 5000); }
+const time = (ms) => new Date(ms).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+const dur = (a, b) => { const s = Math.round(((b || Date.now()) - a) / 1000); return s >= 60 ? `${Math.floor(s / 60)} мин ${s % 60} с` : `${s} с`; };
+const kfmt = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n));
+const proj = (id) => board.projects.find((p) => p.id === id);
+const chip = (t) => (t.model ? `<span class="chip m-${t.model}">${esc(t.model)}${t.effort ? '/' + esc(t.effort) : ''}</span>` : '');
+
+/* ---------- доска ---------- */
+async function loadBoard() {
+  board = await api('/api/board');
+  renderTop(); renderBoard();
+}
+function renderTop() {
+  const sel = $('#filter'), cur = filter;
+  sel.innerHTML = '<option value="">Все проекты</option>' + board.projects.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  sel.value = cur;
+  $('#usage').innerHTML = Object.entries(board.byModel).map(([m, u]) =>
+    `<span>${esc(m)}: ${u.runs} зап., ${kfmt(u.tokens)} ток., ≈$${u.costUsd.toFixed(2)}</span>`).join('') || '<span>Сегодня запусков не было</span>';
+  const b = [];
+  if (board.claude && !board.claude.ok) b.push(`<div class="banner bad"><span>${esc(board.claude.problem)}</span><button class="btn" data-act="recheck">Проверить снова</button></div>`);
+  if (board.pausedUntil) b.push(`<div class="banner"><span>Лимит подписки исчерпан. Очередь на паузе до ${time(board.pausedUntil)}.</span></div>`);
+  if (board.auth === 'api') b.push('<div class="banner"><span>Режим API: агенты тратят деньги по ключу API.</span></div>');
+  $('#banners').innerHTML = b.join('');
+}
+function card(t) {
+  const meta = [chip(t), t.size && `<span class="chip">${SIZE[t.size]}</span>`,
+    t.attempts ? `<span class="chip">попытка ${t.attempts}/${board.settings.maxAttempts}</span>` : ''].filter(Boolean).join('');
+  const line = t.running
+    ? `<p class="live" data-live="${t.id}">${esc(live[t.id] || (ROLE[t.running.role] + '…'))}</p>`
+    : (t.last?.summary ? `<p class="${t.last.status}">${esc(t.last.summary)}</p>` : '');
+  return `<article class="card s-${t.status}${t.running ? ' running' : ''}" data-open="${t.id}" tabindex="0">
+    <h3>${esc(t.title)}</h3><div class="meta"><span class="proj">${esc(proj(t.projectId)?.name || '—')}</span>${meta}</div>${line}</article>`;
+}
+function statusCols(tasks) {
+  return COLS.map(([id, name]) => {
+    const items = tasks.filter((t) => t.status === id).sort((a, b) => (id === 'done' ? (b.doneAt || 0) - (a.doneAt || 0) : a.id - b.id));
+    return `<section class="col" data-col="${id}"><header><h2>${name}</h2><span class="n">${items.length}</span></header>${items.map(card).join('')}</section>`;
+  }).join('');
+}
+function renderBoard() {
+  if (!board.projects.length) {
+    $('#cols').className = '';
+    $('#cols').innerHTML = `<div class="empty"><h2>Добавь первый проект</h2><p>Проект это папка с git-репозиторием или контур для повседневных задач. После этого можно ставить задачи, и они появятся на этой доске.</p><button class="btn primary" data-act="projects">Добавить проект</button></div>`;
+    return;
+  }
+  if (boardMode === 'project') {
+    const projects = filter ? board.projects.filter((p) => String(p.id) === filter) : board.projects;
+    $('#cols').className = 'mode-project';
+    $('#cols').innerHTML = projects.map((p) => {
+      const tasks = board.tasks.filter((t) => t.projectId === p.id);
+      return `<div class="proj-group"><div class="proj-group-head">${esc(p.name)}</div><div class="proj-group-cols">${statusCols(tasks)}</div></div>`;
+    }).join('') || `<div class="empty"><h2>Нет проектов</h2><p>Выбранный проект не найден.</p></div>`;
+  } else {
+    $('#cols').className = '';
+    const tasks = board.tasks.filter((t) => !filter || String(t.projectId) === filter);
+    const hint = (id) => id === 'backlog' && !tasks.length ? '<p class="n" style="padding:6px">Нажми «Новая задача».</p>' : '';
+    $('#cols').innerHTML = COLS.map(([id, name]) => {
+      const items = tasks.filter((t) => t.status === id).sort((a, b) => (id === 'done' ? (b.doneAt || 0) - (a.doneAt || 0) : a.id - b.id));
+      return `<section class="col" data-col="${id}"><header><h2>${name}</h2><span class="n">${items.length}</span></header>${items.map(card).join('')}${hint(id)}</section>`;
+    }).join('');
+  }
+}
+
+/* ---------- карточка задачи ---------- */
+async function openTask(id) {
+  openId = id; open = null;
+  await loadTask();
+}
+async function loadTask() {
+  if (!openId) return;
+  try { open = await api(`/api/tasks/${openId}`); } catch { closeDrawer(); return; }
+  renderDrawer();
+}
+function closeDrawer() { openId = null; open = null; $('#drawer').hidden = true; }
+
+function runBlock(r) {
+  if (r.role === 'pm' || r.role === 'system')
+    return `<div class="note ${r.role === 'pm' ? 'pm' : 'sys'}"><b>${ROLE[r.role]}</b>${esc(r.summary)}<time>${time(r.startedAt)}</time></div>`;
+  const d = r.details || {};
+  let inner = r.summary ? `<div>${esc(r.summary)}</div>` : '';
+  if (r.role === 'tester') {
+    if (d.checks?.length) inner += `<ul class="checks">${d.checks.map((c) => `<li class="${c.passed ? 'ok' : 'no'}">${esc(c.criterion)}${c.note ? ` <span class="n">— ${esc(c.note)}</span>` : ''}</li>`).join('')}</ul>`;
+    if (d.issues?.length) inner += `<div><h4>Замечания</h4><ul>${d.issues.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>`;
+  }
+  if (r.role === 'checks') {
+    if (d.commands?.length) inner += `<ul class="checks">${d.commands.map((c) => `<li class="${c.ok ? 'ok' : 'no'}"><code>${esc(c.cmd)}</code> <span class="n">${(c.ms / 1000).toFixed(1)} с</span></li>`).join('')}</ul>`;
+    if (d.tail && r.status !== 'ok') inner += `<pre class="log">${esc(d.tail)}</pre>`;
+  }
+  if (r.role === 'executor') {
+    if (d.changedFiles?.length) inner += `<div><h4>Изменённые файлы</h4><ul>${d.changedFiles.map((f) => `<li><code>${esc(f)}</code></li>`).join('')}</ul></div>`;
+    if (d.blockers?.length) inner += `<div><h4>Что помешало</h4><ul>${d.blockers.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>`;
+  }
+  if (r.role === 'desk') {
+    if (d.result) inner += `<pre class="result">${esc(d.result)}</pre>`;
+    if (d.followups?.length) inner += `<div><h4>Что сделать тебе</h4><ul>${d.followups.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>`;
+  }
+  if (r.role === 'triage' && d.acceptance?.length) inner += `<div><h4>Предложенные критерии</h4><ul>${d.acceptance.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>`;
+  const u = r.usage ? ` ${kfmt(r.usage.input + r.usage.output + r.usage.cacheWrite)} ток.` : '';
+  const isOpen = r.status === 'running' || openRuns.has(r.id);
+  return `<details data-run="${r.id}" ${isOpen ? 'open' : ''}><summary><span class="who">${ROLE[r.role]}</span><span class="st st-${r.status}">${RUN_ST[r.status]}</span>${r.model ? `<span class="chip m-${esc(r.model)}">${esc(r.model)}${r.effort ? '/' + esc(r.effort) : ''}</span>` : ''}<span class="when">${time(r.startedAt)}, ${dur(r.startedAt, r.endedAt)}${u}</span></summary>
+    <div class="inner">${inner}<h4>Журнал агента</h4><pre class="log" data-log="${r.id}"></pre></div></details>`;
+}
+function actionButtons(t, p) {
+  const b = (act, label, cls = '') => `<button class="btn ${cls}" data-act="${act}" data-id="${t.id}">${label}</button>`;
+  const out = [];
+  if (t.status === 'backlog') out.push(b('start', 'В очередь', 'primary'));
+  if (t.status === 'ready') out.push(b('pause', 'Вернуть в бэклог'));
+  if (t.status === 'in_progress' || t.status === 'testing') out.push(b('stop', 'Остановить', 'danger'));
+  if (t.status === 'review') out.push(p?.kind === 'code' ? b('merge', `Влить в ${esc(p.baseBranch)}`, 'primary') : b('accept', 'Принять', 'primary'));
+  if (['review', 'needs_human', 'done'].includes(t.status) && !t.merged) out.push(b('rework', 'Доработать с комментарием'));
+  if (['review', 'needs_human'].includes(t.status)) out.push(b('escalate', 'Повысить модель'));
+  if (!['in_progress', 'testing'].includes(t.status)) out.push(b('delete', 'Удалить', 'danger'));
+  return out.join('');
+}
+function renderDrawer() {
+  const dr = $('#drawer');
+  if (!open) { dr.hidden = true; return; }
+  const keep = $('#note')?.value || '';
+  const { task: t, project: p, runs } = open;
+  dr.hidden = false;
+  dr.innerHTML = `<div class="head"><div class="row"><span class="pill s-${t.status}">${STATUS[t.status]}</span><span class="n">${esc(p?.name || '')}</span><button class="btn close" data-act="close">Закрыть</button></div>
+    <h2>${esc(t.title)}</h2><div class="meta">${chip(t)}${t.size ? `<span class="chip">${SIZE[t.size]}</span>` : ''}${t.attempts ? `<span class="chip">попытка ${t.attempts}/${board.settings.maxAttempts}</span>` : ''}<span>№${t.id}</span></div></div>
+    <div class="body">
+      ${t.description ? `<div><h4>Описание</h4><p class="desc">${esc(t.description)}</p></div>` : ''}
+      ${t.acceptance?.length ? `<div><h4>Критерии приёмки</h4><ul>${t.acceptance.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
+      <div class="actions">${actionButtons(t, p)}</div>
+      <div><h4>Ход работы</h4><div class="feed">${runs.length ? runs.map(runBlock).join('') : '<span class="n">Пока ничего не запускалось.</span>'}</div></div>
+      <div><h4>Комментарий</h4><textarea id="note" placeholder="Напиши, что не так или что уточнить. Агент увидит его при следующей попытке."></textarea>
+        <div class="actions" style="margin-top:6px"><button class="btn" data-act="comment" data-id="${t.id}">Добавить комментарий</button></div></div>
+    </div>`;
+  $('#note').value = keep;
+  for (const pre of dr.querySelectorAll('pre[data-log]')) fillLog(Number(pre.dataset.log), pre, runs.find((r) => r.id === Number(pre.dataset.log))?.status === 'running');
+}
+async function fillLog(runId, pre, force) {
+  const details = pre.closest('details');
+  if (!details.open) return;
+  if (!logCache[runId] || force) { try { logCache[runId] = await api(`/api/runs/${runId}/logs`); } catch { logCache[runId] = []; } }
+  pre.innerHTML = logCache[runId].map(lineHtml).join('') || '<span class="l-info">Журнал пуст</span>';
+  pre.scrollTop = pre.scrollHeight;
+}
+const lineHtml = (l) => `<div class="l-${esc(l.kind)}">${esc(l.text)}</div>`;
+
+/* ---------- события в реальном времени ---------- */
+let t1 = null, t2 = null;
+const es = new EventSource('/api/events');
+es.onmessage = (m) => {
+  const ev = JSON.parse(m.data);
+  if (ev.type === 'change') {
+    clearTimeout(t1); t1 = setTimeout(loadBoard, 150);
+    if (openId) { clearTimeout(t2); t2 = setTimeout(loadTask, 250); }
+  } else if (ev.type === 'log') {
+    live[ev.taskId] = ev.text;
+    const el = document.querySelector(`[data-live="${ev.taskId}"]`); if (el) el.textContent = ev.text;
+    (logCache[ev.runId] ||= []).push(ev);
+    const pre = document.querySelector(`pre[data-log="${ev.runId}"]`);
+    if (pre) { const near = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 60; pre.insertAdjacentHTML('beforeend', lineHtml(ev)); if (near) pre.scrollTop = pre.scrollHeight; }
+  }
+};
+es.onerror = () => {};
+
+/* ---------- действия ---------- */
+document.addEventListener('click', async (e) => {
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const id = Number(act.dataset.id), a = act.dataset.act, note = $('#note')?.value.trim() || '';
+    try {
+      if (a === 'close') return closeDrawer();
+      if (a === 'projects') return openProjects();
+      if (a === 'recheck') { await api('/api/claude/check', 'POST', {}); return; }
+      if (a === 'delete') { if (!confirm('Удалить задачу вместе с историей?')) return; await api(`/api/tasks/${id}`, 'DELETE'); closeDrawer(); }
+      else if (a === 'merge') { if (!confirm(`Влить ветку этой задачи в ${open.project.baseBranch}?`)) return; await api(`/api/tasks/${id}/merge`, 'POST', {}); toast('Влито'); }
+      else if (a === 'rework' || a === 'comment') { if (a === 'comment' && !note) return toast('Напиши комментарий'); await api(`/api/tasks/${id}/${a}`, 'POST', { text: note }); $('#note').value = ''; }
+      else await api(`/api/tasks/${id}/${a}`, 'POST', {});
+    } catch (err) { toast(err.message); }
+    return;
+  }
+  const c = e.target.closest('[data-open]');
+  if (c) openTask(Number(c.dataset.open));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches?.('.card')) openTask(Number(e.target.dataset.open));
+  if (e.key === 'Escape' && openId && !document.querySelector('dialog[open]')) closeDrawer();
+});
+$('#drawer').addEventListener('toggle', (e) => {
+  const d = e.target; if (!d.dataset?.run) return;
+  const id = Number(d.dataset.run);
+  if (d.open) { openRuns.add(id); fillLog(id, d.querySelector('pre[data-log]'), false); } else openRuns.delete(id);
+}, true);
+$('#filter').onchange = (e) => { filter = e.target.value; renderBoard(); };
+$('#modeBtn').onclick = () => {
+  boardMode = boardMode === 'status' ? 'project' : 'status';
+  if (boardMode === 'project') { filter = ''; $('#filter').value = ''; }
+  $('#modeBtn').textContent = boardMode === 'status' ? 'По проектам' : 'По статусам';
+  renderBoard();
+};
+
+/* ---------- новая задача ---------- */
+$('#newTaskBtn').onclick = () => {
+  if (!board.projects.length) return openProjects();
+  $('#taskProject').innerHTML = board.projects.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  if (filter) $('#taskProject').value = filter;
+  $('#taskDlg').showModal();
+};
+$('#taskForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, body = Object.fromEntries(new FormData(f));
+  body.start = f.start.checked;
+  try { await api('/api/tasks', 'POST', body); f.reset(); f.start.checked = true; $('#taskDlg').close(); } catch (err) { toast(err.message); }
+};
+
+/* ---------- проекты ---------- */
+function fillProjForm(p) {
+  const f = $('#projForm');
+  f.id.value = p?.id || ''; f.name.value = p?.name || ''; f.kind.value = p?.kind || 'code'; f.path.value = p?.path || '';
+  f.baseBranch.value = p?.baseBranch || ''; f.checks.value = (p?.checks || []).join('\n'); f.allowedCommands.value = (p?.allowedCommands || []).join('\n');
+  f.tester.checked = p ? p.tester !== false : true; f.permissionMode.value = p?.permissionMode || 'acceptEdits'; f.notes.value = p?.notes || '';
+  $('#projFormTitle').textContent = p ? `Проект «${p.name}»` : 'Новый проект';
+  syncKind();
+}
+function syncKind() {
+  const code = $('#projKind').value === 'code';
+  $('#codeOnly').hidden = !code;
+  $('#pathHint').textContent = code ? 'полный путь к репозиторию' : 'необязательно: папка с материалами, которые агент может читать';
+}
+function renderPlist() {
+  $('#plist').innerHTML = board.projects.map((p) => `<div class="item"><b>${esc(p.name)}</b><span class="k">${p.kind === 'code' ? 'код' : 'повседневное'}</span><span class="spacer"></span><button type="button" class="btn" data-pedit="${p.id}">Изменить</button><button type="button" class="btn danger" data-pdel="${p.id}">Удалить</button></div>`).join('') || '<span class="n">Проектов пока нет.</span>';
+}
+function openProjects() { renderPlist(); fillProjForm(null); $('#projDlg').showModal(); }
+$('#projectsBtn').onclick = openProjects;
+$('#projKind').onchange = syncKind;
+$('#projReset').onclick = () => fillProjForm(null);
+$('#plist').onclick = async (e) => {
+  const ed = e.target.closest('[data-pedit]'), del = e.target.closest('[data-pdel]');
+  if (ed) fillProjForm(proj(Number(ed.dataset.pedit)));
+  if (del && confirm('Удалить проект?')) { try { await api(`/api/projects/${del.dataset.pdel}`, 'DELETE'); await loadBoard(); renderPlist(); } catch (err) { toast(err.message); } }
+};
+$('#projForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, body = Object.fromEntries(new FormData(f));
+  body.tester = f.tester.checked;
+  try {
+    if (body.id) await api(`/api/projects/${body.id}`, 'PUT', body); else await api('/api/projects', 'POST', body);
+    await loadBoard(); renderPlist(); fillProjForm(null); toast('Проект сохранён');
+  } catch (err) { toast(err.message); }
+};
+document.addEventListener('click', (e) => { if (e.target.matches('[data-close]')) e.target.closest('dialog').close(); });
+
+loadBoard();
+</script>
+<script src="/chat.js" defer></script>
+</body>
+</html>

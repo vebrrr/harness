@@ -1,0 +1,10 @@
+{
+  "language": "Russian",
+  "maxParallel": 2,
+  "maxAttempts": 2,
+  "routing": {
+    "small":  { "model": "haiku",  "effort": "low" },
+    "medium": { "model": "sonnet", "effort": "medium" },
+    "large":  { "model": "opus",   "effort": "high" }
+  }
+}
